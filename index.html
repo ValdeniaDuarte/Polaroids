@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Polaroids">
+<meta name="theme-color" content="#d6336c">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📸%3C/text%3E%3C/svg%3E">
+<title>Polaroids – Órbita Eventos</title>
+<style>
+:root{--bg:#fff5f8;--card:#fff;--tx:#3a1a28;--mut:#8a6676;--ac:#d6336c;--ac2:#fbd5e2;--bd:#f0c9d8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#1c1015;--card:#2a1820;--tx:#fbe9f0;--mut:#c69bad;--ac:#f06595;--ac2:#4a2432;--bd:#4a2e3a;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#1c1015;--card:#2a1820;--tx:#fbe9f0;--mut:#c69bad;--ac:#f06595;--ac2:#4a2432;--bd:#4a2e3a;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:720px;margin:0 auto;padding:14px}
+h1{font-size:20px;margin:4px 0 12px}
+h1 span{color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:12px}
+canvas{width:100%;height:auto;display:block;border-radius:8px;background:#fff;touch-action:none;border:1px solid var(--bd)}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+button,label.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:10px 14px;border-radius:10px;cursor:pointer;flex:1;text-align:center;min-width:90px}
+button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
+button.on{background:var(--ac2);border-color:var(--ac);font-weight:600}
+input[type=file]{display:none}
+input[type=range]{width:100%;accent-color:var(--ac)}
+small{color:var(--mut);display:block;margin-top:6px}
+#ov{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px;z-index:9}
+#ov img{max-width:100%;max-height:65vh;border-radius:8px;background:#fff}
+#ov p{color:#fff;margin:0;text-align:center;font-size:14px}
+#ov .row{width:100%;max-width:420px}
+#hist{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+#hist img{width:100%;aspect-ratio:147/100;object-fit:cover;border-radius:6px;border:1px solid var(--bd);cursor:pointer;background:#fff}
+</style>
+</head>
+<body>
+<main>
+<h1>Polaroids – <span>Órbita Eventos</span></h1>
+
+<div class="card">
+  <strong>1. Moldura do evento</strong>
+  <div class="row">
+    <label class="btn p" style="background:var(--ac);color:#fff" for="fFrame">Carregar moldura (PNG)</label>
+    <input id="fFrame" type="file" accept="image/png">
+  </div>
+  <small id="fInfo">Envie o PNG 147×100 com as duas áreas das fotos transparentes. O app detecta os recortes sozinho.</small>
+</div>
+
+<div class="card">
+  <strong>2. Fotos</strong>
+  <canvas id="cv"></canvas>
+  <small>Toque em uma polaroid para selecioná-la. Arraste para enquadrar.</small>
+  <div class="row">
+    <button id="t0" class="on">Foto 1</button>
+    <button id="t1">Foto 2</button>
+  </div>
+  <div class="row">
+    <label class="btn" for="fCam">Câmera</label>
+    <label class="btn" for="fSelf">Selfie</label>
+    <label class="btn" for="fGal">Galeria</label>
+    <input id="fCam" type="file" accept="image/*" capture="environment">
+    <input id="fSelf" type="file" accept="image/*" capture="user">
+    <input id="fGal" type="file" accept="image/*">
+  </div>
+  <div style="margin-top:10px">Zoom <input id="zm" type="range" min="1" max="4" step="0.02" value="1"></div>
+  <div class="row">
+    <button id="dup">Copiar foto 1 na foto 2</button>
+    <button id="clr">Limpar fotos</button>
+  </div>
+</div>
+
+<button class="p" id="go" style="width:100%;padding:14px;font-size:16px">3. Gerar imagem para imprimir</button>
+<small style="text-align:center">Saída: 1736×1181 px (147×100 mm a 300 dpi)</small>
+
+<div class="card" id="hc" style="display:none;margin-top:12px">
+  <strong>Últimas fotos geradas</strong>
+  <small>Cópia temporária: some ao fechar ou recarregar o app. Toque para abrir de novo.</small>
+  <div id="hist"></div>
+</div>
+</main>
+
+<div id="ov">
+  <img id="out" alt="Imagem final">
+  <p>Segure a imagem para salvar na galeria, ou use Compartilhar e escolha o app Canon SELPHY.</p>
+  <div class="row"><button class="p" id="sh">Compartilhar</button><button id="cl">Fechar</button></div>
+</div>
+
+<script>
+const W=1736,H=1181,cv=document.getElementById('cv'),ctx=cv.getContext('2d');
+cv.width=W;cv.height=H;
+const $=id=>document.getElementById(id);
+let frame=null,sel=0,blob=null,url=null;
+const slots=[{img:null,z:1,ox:0,oy:0},{img:null,z:1,ox:0,oy:0}];
+// recortes padrão (frações da folha), usados se a moldura não tiver transparência
+let holes=[{x:.033,y:.121,w:.441,h:.638},{x:.528,y:.121,w:.441,h:.638}].map(f=>({x:f.x*W,y:f.y*H,w:f.w*W,h:f.h*H}));
+
+function detect(img){
+  const c=document.createElement('canvas'),w=c.width=img.naturalWidth,h=c.height=img.naturalHeight;
+  const g=c.getContext('2d');g.drawImage(img,0,0);
+  const d=g.getImageData(0,0,w,h).data,sx=W/w,sy=H/h,res=[];
+  for(let half=0;half<2;half++){
+    const x0=half?Math.floor(w/2):0,x1=half?w:Math.floor(w/2),cols=new Uint32Array(w),rows=new Uint32Array(h);
+    for(let y=0;y<h;y++)for(let x=x0;x<x1;x++)if(d[(y*w+x)*4+3]<20){cols[x]++;rows[y]++}
+    let a=-1,b=-1,c1=-1,c2=-1;
+    for(let x=x0;x<x1;x++)if(cols[x]>h*.35){if(a<0)a=x;b=x}
+    for(let y=0;y<h;y++)if(rows[y]>(x1-x0)*.35){if(c1<0)c1=y;c2=y}
+    if(a<0||c1<0)return null;
+    res.push({x:a*sx,y:c1*sy,w:(b-a+1)*sx,h:(c2-c1+1)*sy});
+  }
+  return res;
+}
+function draw(guides=true){
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
+  slots.forEach((s,i)=>{
+    const o=holes[i];
+    ctx.save();ctx.beginPath();ctx.rect(o.x,o.y,o.w,o.h);ctx.clip();
+    if(s.img){
+      const base=Math.max(o.w/s.img.width,o.h/s.img.height)*s.z,dw=s.img.width*base,dh=s.img.height*base;
+      const mx=(dw-o.w)/2,my=(dh-o.h)/2;
+      s.ox=Math.max(-mx,Math.min(mx,s.ox));s.oy=Math.max(-my,Math.min(my,s.oy));
+      ctx.drawImage(s.img,o.x+o.w/2-dw/2+s.ox,o.y+o.h/2-dh/2+s.oy,dw,dh);
+    }else if(guides){ctx.fillStyle='#f3d3df';ctx.fillRect(o.x,o.y,o.w,o.h);ctx.fillStyle='#b5738c';ctx.font='54px system-ui';ctx.textAlign='center';ctx.fillText('Foto '+(i+1),o.x+o.w/2,o.y+o.h/2)}
+    ctx.restore();
+  });
+  if(frame)ctx.drawImage(frame,0,0,W,H);
+  if(guides){const o=holes[sel];ctx.strokeStyle='#d6336c';ctx.lineWidth=8;ctx.setLineDash([24,16]);ctx.strokeRect(o.x,o.y,o.w,o.h);ctx.setLineDash([])}
+}
+function pick(i){sel=i;$('t0').classList.toggle('on',i===0);$('t1').classList.toggle('on',i===1);$('zm').value=slots[i].z;draw()}
+$('t0').onclick=()=>pick(0);$('t1').onclick=()=>pick(1);
+$('zm').oninput=e=>{slots[sel].z=+e.target.value;draw()};
+
+async function loadFrameFromUrl(u,name){
+  const im=new Image();
+  await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=u});
+  frame=im;const d=detect(im);
+  if(d){holes=d;$('fInfo').textContent='Moldura carregada: '+(name||'')+' (recortes detectados).'}
+  else $('fInfo').textContent='Moldura carregada, mas não achei áreas transparentes. Usei posições padrão.';
+  draw();
+}
+$('fFrame').onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=async()=>{
+    try{await loadFrameFromUrl(r.result,f.name)}catch(err){$('fInfo').textContent='Não consegui abrir esse arquivo.';return}
+    try{localStorage.setItem('obita_frame',r.result);localStorage.setItem('obita_name',f.name)}catch(x){}
+  };
+  r.readAsDataURL(f);
+};
+async function addPhoto(e){
+  const f=e.target.files[0];if(!f)return;
+  let bmp;
+  try{bmp=await createImageBitmap(f,{imageOrientation:'from-image'})}
+  catch(x){bmp=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=URL.createObjectURL(f)})}
+  slots[sel]={img:bmp,z:1,ox:0,oy:0};$('zm').value=1;
+  if(sel===0&&!slots[1].img)pick(1);else draw();
+  e.target.value='';
+}
+['fCam','fSelf','fGal'].forEach(id=>$(id).onchange=addPhoto);
+$('dup').onclick=()=>{if(slots[0].img){slots[1]={...slots[0]};draw()}};
+$('clr').onclick=()=>{slots[0]={img:null,z:1,ox:0,oy:0};slots[1]={img:null,z:1,ox:0,oy:0};pick(0)};
+
+// arrastar para enquadrar
+let drag=null;
+cv.onpointerdown=e=>{
+  const r=cv.getBoundingClientRect(),k=W/r.width,x=(e.clientX-r.left)*k;
+  pick(x<W/2?0:1);cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};
+};
+cv.onpointermove=e=>{
+  if(!drag)return;const k=W/cv.getBoundingClientRect().width,s=slots[sel];
+  s.ox+=(e.clientX-drag.x)*k;s.oy+=(e.clientY-drag.y)*k;drag={x:e.clientX,y:e.clientY};draw();
+};
+cv.onpointerup=cv.onpointercancel=()=>drag=null;
+cv.onwheel=e=>{e.preventDefault();const s=slots[sel];s.z=Math.max(1,Math.min(4,s.z-e.deltaY*.002));$('zm').value=s.z;draw()};
+
+// gerar
+$('go').onclick=()=>{
+  draw(false);
+  cv.toBlob(b=>{
+    blob=b;url=URL.createObjectURL(b);
+    hist.unshift({b:b,u:url});
+    while(hist.length>6)URL.revokeObjectURL(hist.pop().u);
+    renderHist();$('out').src=url;$('ov').style.display='flex';draw();
+  },'image/png');
+};
+$('cl').onclick=()=>$('ov').style.display='none';
+const hist=[];
+function renderHist(){
+  const box=$('hist');box.innerHTML='';$('hc').style.display=hist.length?'block':'none';
+  hist.forEach(h=>{
+    const im=document.createElement('img');im.src=h.u;im.alt='Foto gerada';
+    im.onclick=()=>{blob=h.b;url=h.u;$('out').src=h.u;$('ov').style.display='flex'};
+    box.appendChild(im);
+  });
+}
+$('sh').onclick=async()=>{
+  const file=new File([blob],'polaroid-orbita.png',{type:'image/png'});
+  try{
+    if(navigator.canShare&&navigator.canShare({files:[file]}))await navigator.share({files:[file],title:'Polaroid'});
+    else alert('Seu navegador não abre o compartilhamento. Segure a imagem para salvar.');
+  }catch(e){}
+};
+
+// restaurar última moldura
+(async()=>{
+  try{const u=localStorage.getItem('obita_frame');if(u)await loadFrameFromUrl(u,localStorage.getItem('obita_name')||'')}catch(e){}
+  draw();
+})();
+</script>
+</body>
+</html>
