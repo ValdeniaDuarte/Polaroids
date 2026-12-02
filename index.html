@@ -7,7 +7,6 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Polaroids">
 <meta name="theme-color" content="#d6336c">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E📸%3C/text%3E%3C/svg%3E">
 <title>Polaroids – Órbita Eventos</title>
 <style>
 :root{--bg:#fff5f8;--card:#fff;--tx:#3a1a28;--mut:#8a6676;--ac:#d6336c;--ac2:#fbd5e2;--bd:#f0c9d8;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -17,23 +16,24 @@ html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:720px;margin:0 auto;padding:14px}
-h1{font-size:20px;margin:4px 0 12px}
-h1 span{color:var(--ac)}
+h1{font-size:20px;margin:4px 0 12px}h1 span{color:var(--ac)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:12px}
-canvas{width:100%;height:auto;display:block;border-radius:8px;background:#fff;touch-action:none;border:1px solid var(--bd)}
+canvas{width:100%;height:auto;display:block;margin:0 auto;border-radius:8px;background:#fff;touch-action:none;border:1px solid var(--bd)}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 button,label.btn{font:inherit;border:1px solid var(--bd);background:var(--card);color:var(--tx);padding:10px 14px;border-radius:10px;cursor:pointer;flex:1;text-align:center;min-width:90px}
 button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
 button.on{background:var(--ac2);border-color:var(--ac);font-weight:600}
+#tabs button{min-width:60px;padding:8px}
 input[type=file]{display:none}
 input[type=range]{width:100%;accent-color:var(--ac)}
+label.ck{display:block;margin-top:10px;font-size:14px}
 small{color:var(--mut);display:block;margin-top:6px}
+#hist{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+#hist img{width:100%;aspect-ratio:147/100;object-fit:cover;border-radius:6px;border:1px solid var(--bd);cursor:pointer;background:#fff}
 #ov{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px;z-index:9}
 #ov img{max-width:100%;max-height:65vh;border-radius:8px;background:#fff}
 #ov p{color:#fff;margin:0;text-align:center;font-size:14px}
 #ov .row{width:100%;max-width:420px}
-#hist{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
-#hist img{width:100%;aspect-ratio:147/100;object-fit:cover;border-radius:6px;border:1px solid var(--bd);cursor:pointer;background:#fff}
 </style>
 </head>
 <body>
@@ -41,22 +41,22 @@ small{color:var(--mut);display:block;margin-top:6px}
 <h1>Polaroids – <span>Órbita Eventos</span></h1>
 
 <div class="card">
+  <strong>Formato</strong>
+  <div class="row"><button id="m0" class="on">2 Polaroids</button><button id="m1">2 Tirinhas</button></div>
+  <small id="mInfo"></small>
+</div>
+
+<div class="card">
   <strong>1. Moldura do evento</strong>
-  <div class="row">
-    <label class="btn p" style="background:var(--ac);color:#fff" for="fFrame">Carregar moldura (PNG)</label>
-    <input id="fFrame" type="file" accept="image/png">
-  </div>
-  <small id="fInfo">Envie o PNG 147×100 com as duas áreas das fotos transparentes. O app detecta os recortes sozinho.</small>
+  <div class="row"><label class="btn p" style="background:var(--ac);color:#fff" for="fFrame">Carregar moldura (PNG)</label><input id="fFrame" type="file" accept="image/png"></div>
+  <small id="fInfo"></small>
 </div>
 
 <div class="card">
   <strong>2. Fotos</strong>
-  <canvas id="cv"></canvas>
-  <small>Toque em uma polaroid para selecioná-la. Arraste para enquadrar.</small>
-  <div class="row">
-    <button id="t0" class="on">Foto 1</button>
-    <button id="t1">Foto 2</button>
-  </div>
+  <canvas id="cv" style="margin-top:10px"></canvas>
+  <small>Toque em uma foto para selecioná-la. Arraste para enquadrar.</small>
+  <div class="row" id="tabs"></div>
   <div class="row">
     <label class="btn" for="fCam">Câmera</label>
     <label class="btn" for="fSelf">Selfie</label>
@@ -66,6 +66,8 @@ small{color:var(--mut);display:block;margin-top:6px}
     <input id="fGal" type="file" accept="image/*">
   </div>
   <div style="margin-top:10px">Zoom <input id="zm" type="range" min="1" max="4" step="0.02" value="1"></div>
+  <label class="ck" id="lkw"><input type="checkbox" id="lk" checked> Repetir as mesmas fotos na 2ª tirinha</label>
+  <label class="ck" id="rtw"><input type="checkbox" id="rt"> Girar para o outro lado ao imprimir</label>
   <div class="row">
     <button id="dup">Copiar foto 1 na foto 2</button>
     <button id="clr">Limpar fotos</button>
@@ -73,7 +75,7 @@ small{color:var(--mut);display:block;margin-top:6px}
 </div>
 
 <button class="p" id="go" style="width:100%;padding:14px;font-size:16px">3. Gerar imagem para imprimir</button>
-<small style="text-align:center">Saída: 1736×1181 px (147×100 mm a 300 dpi)</small>
+<small id="outInfo" style="text-align:center"></small>
 
 <div class="card" id="hc" style="display:none;margin-top:12px">
   <strong>Últimas fotos geradas</strong>
@@ -89,112 +91,139 @@ small{color:var(--mut);display:block;margin-top:6px}
 </div>
 
 <script>
-const W=1736,H=1181,cv=document.getElementById('cv'),ctx=cv.getContext('2d');
-cv.width=W;cv.height=H;
-const $=id=>document.getElementById(id);
-let frame=null,sel=0,blob=null,url=null;
-const slots=[{img:null,z:1,ox:0,oy:0},{img:null,z:1,ox:0,oy:0}];
-// recortes padrão (frações da folha), usados se a moldura não tiver transparência
-let holes=[{x:.033,y:.121,w:.441,h:.638},{x:.528,y:.121,w:.441,h:.638}].map(f=>({x:f.x*W,y:f.y*H,w:f.w*W,h:f.h*H}));
+const $=id=>document.getElementById(id),cv=$('cv'),ctx=cv.getContext('2d');
+const sr=[.0357,.3203,.6025];
+const mk=(W,H,n,rects,k1,k2)=>({W,H,n,k1,k2,frame:null,link:true,msg:'',
+  slots:Array.from({length:n},()=>({img:null,z:1,ox:0,oy:0})),
+  holes:rects.map(r=>({x:r[0]*W,y:r[1]*H,w:r[2]*W,h:r[3]*H}))});
+const M=[
+  mk(1736,1181,2,[[.033,.121,.441,.638],[.528,.121,.441,.638]],'obita_frame','obita_name'),
+  mk(1181,1736,6,[...sr.map(y=>[.0356,y,.4268,.2185]),...sr.map(y=>[.5368,y,.4268,.2185])],'obita_frame_str','obita_name_str')
+];
+const INFO=['Duas polaroids lado a lado (147×100 mm). Moldura: PNG horizontal.','Duas tirinhas de 3 fotos (100×147 mm). Na tela ficam na vertical; ao gerar, a folha é girada para sair na horizontal (147×100 mm). Moldura: PNG vertical.'];
+const DEF=['Envie o PNG 147×100 com as duas áreas das fotos transparentes. O app detecta os recortes sozinho.','Envie o PNG vertical 100×147 com as 6 áreas das fotos transparentes (3 por tirinha).'];
+let m=0,sel=0,blob=null,url=null,drag=null;
+const cur=()=>M[m],lk=()=>cur().n>2&&cur().link,vis=()=>lk()?cur().n/2:cur().n;
+const slotAt=i=>{const Md=cur();return lk()&&i>=Md.n/2?Md.slots[i-Md.n/2]:Md.slots[i]};
+const info=()=>$('fInfo').textContent=cur().msg||DEF[m];
 
-function detect(img){
-  const c=document.createElement('canvas'),w=c.width=img.naturalWidth,h=c.height=img.naturalHeight;
-  const g=c.getContext('2d');g.drawImage(img,0,0);
-  const d=g.getImageData(0,0,w,h).data,sx=W/w,sy=H/h,res=[];
+function detect(img,Md){
+  const c=document.createElement('canvas'),w=c.width=img.naturalWidth,h=c.height=img.naturalHeight,g=c.getContext('2d');
+  g.drawImage(img,0,0);
+  const d=g.getImageData(0,0,w,h).data,sx=Md.W/w,sy=Md.H/h,res=[],per=Md.n/2;
   for(let half=0;half<2;half++){
     const x0=half?Math.floor(w/2):0,x1=half?w:Math.floor(w/2),cols=new Uint32Array(w),rows=new Uint32Array(h);
     for(let y=0;y<h;y++)for(let x=x0;x<x1;x++)if(d[(y*w+x)*4+3]<20){cols[x]++;rows[y]++}
-    let a=-1,b=-1,c1=-1,c2=-1;
-    for(let x=x0;x<x1;x++)if(cols[x]>h*.35){if(a<0)a=x;b=x}
-    for(let y=0;y<h;y++)if(rows[y]>(x1-x0)*.35){if(c1<0)c1=y;c2=y}
-    if(a<0||c1<0)return null;
-    res.push({x:a*sx,y:c1*sy,w:(b-a+1)*sx,h:(c2-c1+1)*sy});
+    let a=-1,b=-1;for(let x=x0;x<x1;x++)if(cols[x]>h*.15){if(a<0)a=x;b=x}
+    const runs=[];let s=-1;
+    for(let y=0;y<=h;y++){const on=y<h&&rows[y]>(x1-x0)*.3;if(on&&s<0)s=y;if(!on&&s>=0){if(y-s>h*.05)runs.push([s,y-1]);s=-1}}
+    if(a<0||runs.length!==per)return null;
+    runs.forEach(r=>res.push({x:a*sx,y:r[0]*sy,w:(b-a+1)*sx,h:(r[1]-r[0]+1)*sy}));
   }
   return res;
 }
 function draw(guides=true){
+  const Md=cur(),{W,H}=Md;
   ctx.fillStyle='#fff';ctx.fillRect(0,0,W,H);
-  slots.forEach((s,i)=>{
-    const o=holes[i];
+  for(let i=0;i<Md.n;i++){
+    const s=slotAt(i),o=Md.holes[i];
     ctx.save();ctx.beginPath();ctx.rect(o.x,o.y,o.w,o.h);ctx.clip();
     if(s.img){
-      const base=Math.max(o.w/s.img.width,o.h/s.img.height)*s.z,dw=s.img.width*base,dh=s.img.height*base;
-      const mx=(dw-o.w)/2,my=(dh-o.h)/2;
+      const base=Math.max(o.w/s.img.width,o.h/s.img.height)*s.z,dw=s.img.width*base,dh=s.img.height*base,mx=(dw-o.w)/2,my=(dh-o.h)/2;
       s.ox=Math.max(-mx,Math.min(mx,s.ox));s.oy=Math.max(-my,Math.min(my,s.oy));
       ctx.drawImage(s.img,o.x+o.w/2-dw/2+s.ox,o.y+o.h/2-dh/2+s.oy,dw,dh);
-    }else if(guides){ctx.fillStyle='#f3d3df';ctx.fillRect(o.x,o.y,o.w,o.h);ctx.fillStyle='#b5738c';ctx.font='54px system-ui';ctx.textAlign='center';ctx.fillText('Foto '+(i+1),o.x+o.w/2,o.y+o.h/2)}
+    }else if(guides){ctx.fillStyle='#f3d3df';ctx.fillRect(o.x,o.y,o.w,o.h);ctx.fillStyle='#b5738c';ctx.font=(o.h/6)+'px system-ui';ctx.textAlign='center';ctx.fillText('Foto '+((lk()&&i>=Md.n/2?i-Md.n/2:i)+1),o.x+o.w/2,o.y+o.h/2)}
     ctx.restore();
-  });
-  if(frame)ctx.drawImage(frame,0,0,W,H);
-  if(guides){const o=holes[sel];ctx.strokeStyle='#d6336c';ctx.lineWidth=8;ctx.setLineDash([24,16]);ctx.strokeRect(o.x,o.y,o.w,o.h);ctx.setLineDash([])}
+  }
+  if(Md.frame)ctx.drawImage(Md.frame,0,0,W,H);
+  if(guides){
+    ctx.strokeStyle='#d6336c';ctx.lineWidth=Math.max(W,H)/220;ctx.setLineDash([24,16]);
+    [sel,...(lk()?[sel+Md.n/2]:[])].forEach(i=>{const o=Md.holes[i];ctx.strokeRect(o.x,o.y,o.w,o.h)});
+    ctx.setLineDash([]);
+  }
 }
-function pick(i){sel=i;$('t0').classList.toggle('on',i===0);$('t1').classList.toggle('on',i===1);$('zm').value=slots[i].z;draw()}
-$('t0').onclick=()=>pick(0);$('t1').onclick=()=>pick(1);
-$('zm').oninput=e=>{slots[sel].z=+e.target.value;draw()};
+function tabs(){
+  const box=$('tabs');box.innerHTML='';
+  for(let i=0;i<vis();i++){const b=document.createElement('button');b.textContent='Foto '+(i+1);b.className=i===sel?'on':'';b.onclick=()=>pick(i);box.appendChild(b)}
+}
+function pick(i){sel=Math.min(i,vis()-1);$('zm').value=cur().slots[sel].z;tabs();draw()}
+function setMode(i){
+  m=i;sel=0;const Md=cur();
+  $('m0').className=i===0?'on':'';$('m1').className=i===1?'on':'';
+  cv.width=Md.W;cv.height=Md.H;cv.style.maxWidth=i?'360px':'none';
+  $('mInfo').textContent=INFO[i];$('lkw').style.display=$('rtw').style.display=i?'block':'none';
+  $('dup').style.display=i?'none':'block';
+  $('outInfo').textContent=i?'Saída: 1736×1181 px (147×100 mm), com as tirinhas giradas.':'Saída: 1736×1181 px (147×100 mm a 300 dpi)';
+  info();pick(0);
+}
+$('m0').onclick=()=>setMode(0);$('m1').onclick=()=>setMode(1);
+$('lk').onchange=e=>{cur().link=e.target.checked;pick(0)};
+$('zm').oninput=e=>{cur().slots[sel].z=+e.target.value;draw()};
 
-async function loadFrameFromUrl(u,name){
-  const im=new Image();
-  await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=u});
-  frame=im;const d=detect(im);
-  if(d){holes=d;$('fInfo').textContent='Moldura carregada: '+(name||'')+' (recortes detectados).'}
-  else $('fInfo').textContent='Moldura carregada, mas não achei áreas transparentes. Usei posições padrão.';
-  draw();
+async function loadFrame(u,name,Md){
+  const im=new Image();await new Promise((r,j)=>{im.onload=r;im.onerror=j;im.src=u});
+  if((im.naturalWidth>im.naturalHeight)!==(Md.W>Md.H))throw new Error('orient');
+  Md.frame=im;const d=detect(im,Md);
+  if(d){Md.holes=d;Md.msg='Moldura carregada: '+(name||'')+' (recortes detectados).'}
+  else Md.msg='Moldura carregada, mas não achei as áreas transparentes esperadas. Usei posições padrão.';
+  info();draw();
 }
 $('fFrame').onchange=e=>{
-  const f=e.target.files[0];if(!f)return;
-  const r=new FileReader();
+  const f=e.target.files[0];if(!f)return;const Md=cur(),r=new FileReader();
   r.onload=async()=>{
-    try{await loadFrameFromUrl(r.result,f.name)}catch(err){$('fInfo').textContent='Não consegui abrir esse arquivo.';return}
-    try{localStorage.setItem('obita_frame',r.result);localStorage.setItem('obita_name',f.name)}catch(x){}
+    try{await loadFrame(r.result,f.name,Md)}
+    catch(x){Md.msg=x.message==='orient'?'Essa moldura está na orientação errada para este formato.':'Não consegui abrir esse arquivo.';info();return}
+    try{localStorage.setItem(Md.k1,r.result);localStorage.setItem(Md.k2,f.name)}catch(y){}
   };
-  r.readAsDataURL(f);
+  r.readAsDataURL(f);e.target.value='';
 };
 async function addPhoto(e){
   const f=e.target.files[0];if(!f)return;
   let bmp;
   try{bmp=await createImageBitmap(f,{imageOrientation:'from-image'})}
   catch(x){bmp=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=URL.createObjectURL(f)})}
-  slots[sel]={img:bmp,z:1,ox:0,oy:0};$('zm').value=1;
-  if(sel===0&&!slots[1].img)pick(1);else draw();
-  e.target.value='';
+  const Md=cur();Md.slots[sel]={img:bmp,z:1,ox:0,oy:0};
+  const nx=Md.slots.slice(0,vis()).findIndex((s,i)=>i>sel&&!s.img);
+  pick(nx>=0?nx:sel);e.target.value='';
 }
 ['fCam','fSelf','fGal'].forEach(id=>$(id).onchange=addPhoto);
-$('dup').onclick=()=>{if(slots[0].img){slots[1]={...slots[0]};draw()}};
-$('clr').onclick=()=>{slots[0]={img:null,z:1,ox:0,oy:0};slots[1]={img:null,z:1,ox:0,oy:0};pick(0)};
+$('dup').onclick=()=>{const Md=cur();if(Md.slots[0].img){Md.slots[1]={...Md.slots[0]};draw()}};
+$('clr').onclick=()=>{const Md=cur();Md.slots=Md.slots.map(()=>({img:null,z:1,ox:0,oy:0}));pick(0)};
 
-// arrastar para enquadrar
-let drag=null;
 cv.onpointerdown=e=>{
-  const r=cv.getBoundingClientRect(),k=W/r.width,x=(e.clientX-r.left)*k;
-  pick(x<W/2?0:1);cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};
+  const Md=cur(),r=cv.getBoundingClientRect(),k=Md.W/r.width,x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k;
+  let best=0,bd=1e12;
+  Md.holes.forEach((o,i)=>{const d=(x-o.x-o.w/2)**2+(y-o.y-o.h/2)**2;if(d<bd){bd=d;best=i}});
+  pick(lk()&&best>=Md.n/2?best-Md.n/2:best);
+  cv.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY};
 };
 cv.onpointermove=e=>{
-  if(!drag)return;const k=W/cv.getBoundingClientRect().width,s=slots[sel];
+  if(!drag)return;const k=cur().W/cv.getBoundingClientRect().width,s=cur().slots[sel];
   s.ox+=(e.clientX-drag.x)*k;s.oy+=(e.clientY-drag.y)*k;drag={x:e.clientX,y:e.clientY};draw();
 };
 cv.onpointerup=cv.onpointercancel=()=>drag=null;
-cv.onwheel=e=>{e.preventDefault();const s=slots[sel];s.z=Math.max(1,Math.min(4,s.z-e.deltaY*.002));$('zm').value=s.z;draw()};
+cv.onwheel=e=>{e.preventDefault();const s=cur().slots[sel];s.z=Math.max(1,Math.min(4,s.z-e.deltaY*.002));$('zm').value=s.z;draw()};
 
-// gerar
+const hist=[];
+function renderHist(){
+  const box=$('hist');box.innerHTML='';$('hc').style.display=hist.length?'block':'none';
+  hist.forEach(h=>{const im=document.createElement('img');im.src=h.u;im.alt='Foto gerada';
+    im.onclick=()=>{blob=h.b;url=h.u;$('out').src=h.u;$('ov').style.display='flex'};box.appendChild(im)});
+}
 $('go').onclick=()=>{
-  draw(false);
-  cv.toBlob(b=>{
-    blob=b;url=URL.createObjectURL(b);
-    hist.unshift({b:b,u:url});
+  draw(false);const Md=cur();let src=cv;
+  if(m===1){
+    const o=document.createElement('canvas');o.width=Md.H;o.height=Md.W;const g=o.getContext('2d');
+    if($('rt').checked){g.translate(0,Md.W);g.rotate(-Math.PI/2)}else{g.translate(Md.H,0);g.rotate(Math.PI/2)}
+    g.drawImage(cv,0,0);src=o;
+  }
+  src.toBlob(b=>{
+    blob=b;url=URL.createObjectURL(b);hist.unshift({b:b,u:url});
     while(hist.length>6)URL.revokeObjectURL(hist.pop().u);
     renderHist();$('out').src=url;$('ov').style.display='flex';draw();
   },'image/png');
 };
 $('cl').onclick=()=>$('ov').style.display='none';
-const hist=[];
-function renderHist(){
-  const box=$('hist');box.innerHTML='';$('hc').style.display=hist.length?'block':'none';
-  hist.forEach(h=>{
-    const im=document.createElement('img');im.src=h.u;im.alt='Foto gerada';
-    im.onclick=()=>{blob=h.b;url=h.u;$('out').src=h.u;$('ov').style.display='flex'};
-    box.appendChild(im);
-  });
-}
 $('sh').onclick=async()=>{
   const file=new File([blob],'polaroid-orbita.png',{type:'image/png'});
   try{
@@ -203,11 +232,8 @@ $('sh').onclick=async()=>{
   }catch(e){}
 };
 
-// restaurar última moldura
-(async()=>{
-  try{const u=localStorage.getItem('obita_frame');if(u)await loadFrameFromUrl(u,localStorage.getItem('obita_name')||'')}catch(e){}
-  draw();
-})();
+M.forEach(Md=>{try{const u=localStorage.getItem(Md.k1);if(u)loadFrame(u,localStorage.getItem(Md.k2)||'',Md).catch(()=>{})}catch(e){}});
+setMode(0);
 </script>
 </body>
 </html>
