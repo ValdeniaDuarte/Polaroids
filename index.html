@@ -14,7 +14,7 @@
 :root[data-theme="dark"]{--bg:#1c1015;--card:#2a1820;--tx:#fbe9f0;--mut:#c69bad;--ac:#f06595;--ac2:#4a2432;--bd:#4a2e3a;color-scheme:dark}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{margin:0;overscroll-behavior-y:contain;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 main{max-width:720px;margin:0 auto;padding:14px}
 h1{font-size:20px;margin:4px 0 12px}h1 span{color:var(--ac)}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin-bottom:12px}
@@ -25,12 +25,18 @@ button.p{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:600}
 button.on{background:var(--ac2);border-color:var(--ac);font-weight:600}
 #tabs button{min-width:60px;padding:8px}
 input[type=file]{display:none}
-input[type=range]{width:100%;accent-color:var(--ac)}
+input[type=range]{width:100%;accent-color:var(--ac);-webkit-appearance:none;appearance:none;height:44px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:5px;background:var(--ac2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:40px;height:40px;border-radius:50%;background:var(--ac);border:3px solid #fff;margin-top:-15px;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+input[type=range]::-moz-range-track{height:10px;border-radius:5px;background:var(--ac2)}
+input[type=range]::-moz-range-thumb{width:34px;height:34px;border-radius:50%;background:var(--ac);border:3px solid #fff}
 label.ck{display:block;margin-top:10px;font-size:14px}
 small{color:var(--mut);display:block;margin-top:6px}
 #hist{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
 #hist img{width:100%;aspect-ratio:147/100;object-fit:cover;border-radius:6px;border:1px solid var(--bd);cursor:pointer;background:#fff}
 #ov{position:fixed;inset:0;background:rgba(0,0,0,.8);display:none;flex-direction:column;align-items:center;justify-content:center;padding:16px;gap:10px;z-index:9}
+.hi{position:relative}
+.hi input{position:absolute;top:6px;left:6px;width:22px;height:22px;accent-color:var(--ac)}
 #ov img{max-width:100%;max-height:65vh;border-radius:8px;background:#fff}
 #ov p{color:#fff;margin:0;text-align:center;font-size:14px}
 #ov .row{width:100%;max-width:420px}
@@ -39,6 +45,12 @@ small{color:var(--mut);display:block;margin-top:6px}
 <body>
 <main>
 <h1>Polaroids – <span>Órbita Eventos</span></h1>
+
+<div class="card">
+  <strong>Nome do evento</strong>
+  <input id="ev" type="text" placeholder="Ex.: Rebeca XV" style="width:100%;margin-top:8px;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--card);color:var(--tx);font:inherit">
+  <small>Cada folha gerada é enviada sozinha para a galeria deste evento.</small>
+</div>
 
 <div class="card">
   <strong>Formato</strong>
@@ -65,7 +77,8 @@ small{color:var(--mut);display:block;margin-top:6px}
     <input id="fSelf" type="file" accept="image/*" capture="user">
     <input id="fGal" type="file" accept="image/*">
   </div>
-  <div style="margin-top:10px">Zoom <input id="zm" type="range" min="1" max="4" step="0.02" value="1"></div>
+  <div class="row" style="align-items:center;flex-wrap:nowrap"><button id="zmm" style="flex:0 0 56px;min-width:56px;font-size:22px">−</button><input id="zm" type="range" min="1" max="4" step="0.02" value="1" style="flex:1"><button id="zpp" style="flex:0 0 56px;min-width:56px;font-size:22px">+</button></div>
+  <small>Zoom: use − e +, a barra, ou os dois dedos sobre a foto.</small>
   <label class="ck" id="lkw"><input type="checkbox" id="lk" checked> Repetir as mesmas fotos na 2ª tirinha</label>
   <label class="ck" id="rtw"><input type="checkbox" id="rt"> Girar para o outro lado ao imprimir</label>
   <div class="row">
@@ -76,10 +89,14 @@ small{color:var(--mut);display:block;margin-top:6px}
 
 <button class="p" id="go" style="width:100%;padding:14px;font-size:16px">3. Gerar imagem para imprimir</button>
 <small id="outInfo" style="text-align:center"></small>
+<small id="upSt" style="text-align:center;font-weight:600"></small>
+<button id="upBtn" style="width:100%;margin-top:8px">Enviar pendentes</button>
 
 <div class="card" id="hc" style="display:none;margin-top:12px">
   <strong>Últimas fotos geradas</strong>
-  <small>Cópia temporária: some ao fechar ou recarregar o app. Toque para abrir de novo.</small>
+  <small>As últimas 6 folhas ficam guardadas neste aparelho, mesmo se você recarregar. Toque para abrir de novo.</small>
+  <div class="row"><button id="selAll">Marcar/desmarcar todas</button><button class="p" id="saveSel">Salvar selecionadas</button></div>
+  <small id="saveSt"></small>
   <div id="hist"></div>
 </div>
 </main>
@@ -205,11 +222,39 @@ cv.onpointerup=cv.onpointercancel=()=>drag=null;
 cv.onwheel=e=>{e.preventDefault();const s=cur().slots[sel];s.z=Math.max(1,Math.min(4,s.z-e.deltaY*.002));$('zm').value=s.z;draw()};
 
 const hist=[];
+const fname=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return slug($('ev').value)+'-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+p(d.getSeconds())+'.png'};
+const selected=()=>hist.filter(h=>h.sel!==false);
+function countSel(){$('saveSel').textContent='Salvar selecionadas ('+selected().length+')'}
 function renderHist(){
   const box=$('hist');box.innerHTML='';$('hc').style.display=hist.length?'block':'none';
-  hist.forEach(h=>{const im=document.createElement('img');im.src=h.u;im.alt='Foto gerada';
-    im.onclick=()=>{blob=h.b;url=h.u;$('out').src=h.u;$('ov').style.display='flex'};box.appendChild(im)});
+  hist.forEach(h=>{
+    const w=document.createElement('div');w.className='hi';
+    const im=document.createElement('img');im.src=h.u;im.alt='Foto gerada';
+    im.onclick=()=>{blob=h.b;url=h.u;$('out').src=h.u;$('ov').style.display='flex'};
+    const ck=document.createElement('input');ck.type='checkbox';ck.checked=h.sel!==false;
+    ck.onchange=()=>{h.sel=ck.checked;countSel()};
+    w.appendChild(im);w.appendChild(ck);box.appendChild(w);
+  });
+  countSel();
 }
+$('selAll').onclick=()=>{const all=selected().length===hist.length;hist.forEach(h=>h.sel=!all);renderHist()};
+const stt=t=>$('saveSt').textContent=t;
+$('saveSel').onclick=async()=>{
+  const sel=selected();if(!sel.length){stt('Nenhuma foto selecionada.');return}
+  const files=sel.map(h=>new File([h.b],h.n,{type:'image/png'}));
+  try{
+    if(window.showDirectoryPicker){
+      const dir=await showDirectoryPicker({mode:'readwrite'});
+      for(const f of files){const fh=await dir.getFileHandle(f.name,{create:true}),w=await fh.createWritable();await w.write(f);await w.close()}
+      stt(files.length+' foto(s) salva(s) na pasta escolhida.');
+    }else if(navigator.canShare&&navigator.canShare({files})){
+      await navigator.share({files});stt('Menu de salvar aberto.');
+    }else{
+      for(const f of files){const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;document.body.appendChild(a);a.click();a.remove();await new Promise(r=>setTimeout(r,400))}
+      stt('Downloads iniciados.');
+    }
+  }catch(e){if(e.name!=='AbortError')stt('Não consegui salvar: '+(e.message||'erro'))}
+};
 $('go').onclick=()=>{
   draw(false);const Md=cur();let src=cv;
   if(m===1){
@@ -218,10 +263,11 @@ $('go').onclick=()=>{
     g.drawImage(cv,0,0);src=o;
   }
   src.toBlob(b=>{
-    blob=b;url=URL.createObjectURL(b);hist.unshift({b:b,u:url});
-    while(hist.length>6)URL.revokeObjectURL(hist.pop().u);
+    blob=b;url=URL.createObjectURL(b);const hi={t:Date.now(),b:b,u:url,n:fname()};hist.unshift(hi);hPut(hi);
+    while(hist.length>6){const o=hist.pop();URL.revokeObjectURL(o.u);hDel(o.t)}
     renderHist();$('out').src=url;$('ov').style.display='flex';draw();
   },'image/png');
+  src.toBlob(j=>{if(j)enqueue(j)},'image/jpeg',.9);
 };
 $('cl').onclick=()=>$('ov').style.display='none';
 $('sh').onclick=async()=>{
@@ -231,6 +277,72 @@ $('sh').onclick=async()=>{
     else alert('Seu navegador não abre o compartilhamento. Segure a imagem para salvar.');
   }catch(e){}
 };
+
+const CLOUD='i981gatu',PRESET='polaroids_orbita',mem=[];
+try{$('ev').value=localStorage.getItem('obita_ev')||''}catch(e){}
+$('ev').oninput=()=>{try{localStorage.setItem('obita_ev',$('ev').value)}catch(e){}};
+const slug=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'sem-evento';
+const idb=()=>new Promise((ok,no)=>{const r=indexedDB.open('orbita_q',1);r.onupgradeneeded=()=>r.result.createObjectStore('q',{autoIncrement:true});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const qAdd=v=>idb().then(db=>new Promise((ok,no)=>{const t=db.transaction('q','readwrite');t.objectStore('q').add(v);t.oncomplete=ok;t.onerror=()=>no(t.error)}));
+const qDel=k=>idb().then(db=>new Promise((ok,no)=>{const t=db.transaction('q','readwrite');t.objectStore('q').delete(k);t.oncomplete=ok;t.onerror=()=>no(t.error)}));
+const qAll=()=>idb().then(db=>new Promise((ok,no)=>{const out=[],c=db.transaction('q').objectStore('q').openCursor();c.onsuccess=()=>{const cu=c.result;if(cu){out.push({k:cu.key,...cu.value});cu.continue()}else ok(out)};c.onerror=()=>no(c.error)}));
+async function enqueue(b){
+  const it={blob:b,slug:slug($('ev').value),t:Date.now()};
+  try{await qAdd(it)}catch(e){mem.push(it)}
+  flush();
+}
+let upBusy=false;
+async function flush(){
+  if(upBusy)return;upBusy=true;
+  try{
+    let items=[];try{items=await qAll()}catch(e){}
+    items=items.concat(mem.map(x=>({...x,k:null,mem:true})));
+    for(const it of items){
+      $('upSt').textContent='Enviando para a galeria…';
+      const fd=new FormData();
+      fd.append('file',it.blob);fd.append('upload_preset',PRESET);fd.append('tags',it.slug+',polaroids');fd.append('public_id',it.slug+'__'+it.t);
+      const r=await fetch('https://api.cloudinary.com/v1_1/'+CLOUD+'/image/upload',{method:'POST',body:fd});
+      if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error((j.error&&j.error.message)||('código '+r.status))}
+      if(it.mem){const i=mem.findIndex(x=>x.t===it.t);if(i>=0)mem.splice(i,1)}else await qDel(it.k);
+    }
+    $('upSt').textContent=items.length?'Salva na galeria ✓':'';
+  }catch(e){$('upSt').textContent='Falha no envio ('+(e.message||'sem internet')+'). Fica na fila e tenta de novo.'}
+  upBusy=false;
+}
+$('upBtn').onclick=flush;addEventListener('online',flush);flush();
+
+// guardar as últimas 6 folhas no aparelho
+const hdb=()=>new Promise((ok,no)=>{const r=indexedDB.open('orbita_h',1);r.onupgradeneeded=()=>r.result.createObjectStore('h',{keyPath:'t'});r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+const hPut=h=>hdb().then(db=>{db.transaction('h','readwrite').objectStore('h').put({t:h.t,b:h.b,n:h.n})}).catch(()=>{});
+const hDel=k=>hdb().then(db=>{db.transaction('h','readwrite').objectStore('h').delete(k)}).catch(()=>{});
+hdb().then(db=>new Promise((ok,no)=>{const q=db.transaction('h').objectStore('h').getAll();q.onsuccess=()=>ok(q.result);q.onerror=()=>no(q.error)})).then(rows=>{
+  rows.sort((a,b)=>b.t-a.t);
+  rows.slice(0,6).forEach(r=>hist.push({t:r.t,b:r.b,u:URL.createObjectURL(r.b),n:r.n}));
+  rows.slice(6).forEach(r=>hDel(r.t));
+  if(hist.length)renderHist();
+}).catch(()=>{});
+addEventListener('beforeunload',e=>{if(M.some(Md=>Md.slots.some(s=>s.img))){e.preventDefault();e.returnValue=''}});
+
+// zoom: botões e gesto de pinça
+const zstep=d=>{const s=cur().slots[sel];s.z=Math.max(1,Math.min(4,s.z+d));$('zm').value=s.z;draw()};
+$('zmm').onclick=()=>zstep(-.15);$('zpp').onclick=()=>zstep(.15);
+const ptrs=new Map();let pinch=null;
+cv.onpointerdown=e=>{
+  const Md=cur(),r=cv.getBoundingClientRect(),k=Md.W/r.width,x=(e.clientX-r.left)*k,y=(e.clientY-r.top)*k;
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});cv.setPointerCapture(e.pointerId);
+  if(ptrs.size===1){
+    let best=0,bd=1e12;
+    Md.holes.forEach((o,i)=>{const d=(x-o.x-o.w/2)**2+(y-o.y-o.h/2)**2;if(d<bd){bd=d;best=i}});
+    pick(lk()&&best>=Md.n/2?best-Md.n/2:best);drag={x:e.clientX,y:e.clientY};
+  }else if(ptrs.size===2){drag=null;const [a,b]=[...ptrs.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),z:cur().slots[sel].z}}
+};
+cv.onpointermove=e=>{
+  if(!ptrs.has(e.pointerId))return;ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  const s=cur().slots[sel];
+  if(ptrs.size>=2&&pinch){const [a,b]=[...ptrs.values()];s.z=Math.max(1,Math.min(4,pinch.z*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d));$('zm').value=s.z;draw()}
+  else if(drag){const k=cur().W/cv.getBoundingClientRect().width;s.ox+=(e.clientX-drag.x)*k;s.oy+=(e.clientY-drag.y)*k;drag={x:e.clientX,y:e.clientY};draw()}
+};
+cv.onpointerup=cv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;drag=null};
 
 M.forEach(Md=>{try{const u=localStorage.getItem(Md.k1);if(u)loadFrame(u,localStorage.getItem(Md.k2)||'',Md).catch(()=>{})}catch(e){}});
 setMode(0);
