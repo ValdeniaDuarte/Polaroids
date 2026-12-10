@@ -79,6 +79,14 @@ small{color:var(--mut);display:block;margin-top:6px}
   </div>
   <div class="row" style="align-items:center;flex-wrap:nowrap"><button id="zmm" style="flex:0 0 56px;min-width:56px;font-size:22px">−</button><input id="zm" type="range" min="1" max="4" step="0.02" value="1" style="flex:1"><button id="zpp" style="flex:0 0 56px;min-width:56px;font-size:22px">+</button></div>
   <small>Zoom: use − e +, a barra, ou os dois dedos sobre a foto.</small>
+  <details id="adj" style="margin-top:10px">
+    <summary><strong>Ajustes da foto</strong> (brilho, saturação, nitidez)</summary>
+    <div style="margin-top:6px">Brilho <input id="br" type="range" min="-50" max="50" step="1" value="0"></div>
+    <div>Saturação <input id="sa" type="range" min="-100" max="100" step="1" value="0"></div>
+    <div>Nitidez <input id="sh" type="range" min="0" max="100" step="1" value="0"></div>
+    <div class="row"><button id="adjAuto">Realçar</button><button id="adjAll">Aplicar a todas</button><button id="adjZero">Zerar</button></div>
+    <small>Valem para a foto selecionada e para as próximas fotos, até você tocar em Zerar.</small>
+  </details>
   <label class="ck" id="lkw"><input type="checkbox" id="lk" checked> Repetir as mesmas fotos na 2ª tirinha</label>
   <label class="ck" id="rtw"><input type="checkbox" id="rt"> Girar para o outro lado ao imprimir</label>
   <div class="row">
@@ -148,7 +156,7 @@ function draw(guides=true){
     if(s.img){
       const base=Math.max(o.w/s.img.width,o.h/s.img.height)*s.z,dw=s.img.width*base,dh=s.img.height*base,mx=(dw-o.w)/2,my=(dh-o.h)/2;
       s.ox=Math.max(-mx,Math.min(mx,s.ox));s.oy=Math.max(-my,Math.min(my,s.oy));
-      ctx.drawImage(s.img,o.x+o.w/2-dw/2+s.ox,o.y+o.h/2-dh/2+s.oy,dw,dh);
+      ctx.drawImage(s.adj||s.img,o.x+o.w/2-dw/2+s.ox,o.y+o.h/2-dh/2+s.oy,dw,dh);
     }else if(guides){ctx.fillStyle='#f3d3df';ctx.fillRect(o.x,o.y,o.w,o.h);ctx.fillStyle='#b5738c';ctx.font=(o.h/6)+'px system-ui';ctx.textAlign='center';ctx.fillText('Foto '+((lk()&&i>=Md.n/2?i-Md.n/2:i)+1),o.x+o.w/2,o.y+o.h/2)}
     ctx.restore();
   }
@@ -163,7 +171,7 @@ function tabs(){
   const box=$('tabs');box.innerHTML='';
   for(let i=0;i<vis();i++){const b=document.createElement('button');b.textContent='Foto '+(i+1);b.className=i===sel?'on':'';b.onclick=()=>pick(i);box.appendChild(b)}
 }
-function pick(i){sel=Math.min(i,vis()-1);$('zm').value=cur().slots[sel].z;tabs();draw()}
+function pick(i){sel=Math.min(i,vis()-1);$('zm').value=cur().slots[sel].z;syncAdj();tabs();draw()}
 function setMode(i){
   m=i;sel=0;const Md=cur();
   $('m0').className=i===0?'on':'';$('m1').className=i===1?'on':'';
@@ -199,7 +207,7 @@ async function addPhoto(e){
   let bmp;
   try{bmp=await createImageBitmap(f,{imageOrientation:'from-image'})}
   catch(x){bmp=await new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.src=URL.createObjectURL(f)})}
-  const Md=cur();Md.slots[sel]={img:bmp,z:1,ox:0,oy:0};
+  const Md=cur();Md.slots[sel]={img:bmp,z:1,ox:0,oy:0,...window.keepAdj};applyAdj(Md.slots[sel]);
   const nx=Md.slots.slice(0,vis()).findIndex((s,i)=>i>sel&&!s.img);
   pick(nx>=0?nx:sel);e.target.value='';
 }
@@ -343,6 +351,38 @@ cv.onpointermove=e=>{
   else if(drag){const k=cur().W/cv.getBoundingClientRect().width;s.ox+=(e.clientX-drag.x)*k;s.oy+=(e.clientY-drag.y)*k;drag={x:e.clientX,y:e.clientY};draw()}
 };
 cv.onpointerup=cv.onpointercancel=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;drag=null};
+
+// ajustes rápidos: brilho, saturação e nitidez
+window.keepAdj={br:0,sa:0,sh:0};
+function applyAdj(s){
+  if(!s||!s.img)return;
+  const br=s.br||0,sa=s.sa||0,sh=s.sh||0;
+  if(!br&&!sa&&!sh){s.adj=null;return}
+  const k=Math.min(1,2200/Math.max(s.img.width,s.img.height)),w=Math.round(s.img.width*k),h=Math.round(s.img.height*k);
+  const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.drawImage(s.img,0,0,w,h);
+  const id=g.getImageData(0,0,w,h),d=id.data,f=1+br/100,sv=1+sa/100;
+  for(let i=0;i<d.length;i+=4){
+    const r=d[i]*f,gg=d[i+1]*f,b=d[i+2]*f,y=.299*r+.587*gg+.114*b;
+    d[i]=y+(r-y)*sv;d[i+1]=y+(gg-y)*sv;d[i+2]=y+(b-y)*sv;
+  }
+  if(sh){
+    const a=sh/100*.9,src=new Uint8ClampedArray(d),st=w*4;
+    for(let y=1;y<h-1;y++)for(let x=1,i=y*st+4;x<w-1;x++,i+=4)for(let q=0;q<3;q++){const j=i+q;d[j]=src[j]*(1+4*a)-a*(src[j-4]+src[j+4]+src[j-st]+src[j+st])}
+  }
+  g.putImageData(id,0,0);s.adj=c;
+}
+function syncAdj(){const s=cur().slots[sel]||{};$('br').value=s.br||0;$('sa').value=s.sa||0;$('sh').value=s.sh||0}
+let adjT=null;
+function setAdj(v,now){
+  const s=cur().slots[sel];if(!s)return;
+  Object.assign(s,v);window.keepAdj={br:s.br||0,sa:s.sa||0,sh:s.sh||0};
+  clearTimeout(adjT);const run=()=>{applyAdj(s);draw()};
+  if(now)run();else adjT=setTimeout(run,70);
+}
+['br','sa','sh'].forEach(id=>$(id).oninput=e=>setAdj({[id]:+e.target.value}));
+$('adjAuto').onclick=()=>{setAdj({br:8,sa:25,sh:35},true);syncAdj()};
+$('adjZero').onclick=()=>{setAdj({br:0,sa:0,sh:0},true);syncAdj()};
+$('adjAll').onclick=()=>{const s=cur().slots[sel],v={br:s.br||0,sa:s.sa||0,sh:s.sh||0};cur().slots.forEach(t=>{if(t.img){Object.assign(t,v);applyAdj(t)}});draw()};
 
 M.forEach(Md=>{try{const u=localStorage.getItem(Md.k1);if(u)loadFrame(u,localStorage.getItem(Md.k2)||'',Md).catch(()=>{})}catch(e){}});
 setMode(0);
